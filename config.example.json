@@ -1,0 +1,23 @@
+{
+  "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "daysAhead": 14,
+  "passengers": 1,
+  "trips": [
+    {
+      "origin": "起站",
+      "destination": "迄站",
+      "time": "06:00"
+    },
+    {
+      "origin": "迄站",
+      "destination": "起站",
+      "time": "18:00"
+    }
+  ]
+}
