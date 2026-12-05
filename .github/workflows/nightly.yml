@@ -1,0 +1,20 @@
+name: Booking (disabled pending integration)
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '0 16 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: tpass-booking
+  cancel-in-progress: false
+jobs:
+  booking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node src/cli.mjs
