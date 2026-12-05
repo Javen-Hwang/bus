@@ -1,6 +1,7 @@
-name: Booking (disabled pending integration)
+name: TPASS read-only probe
 on:
   workflow_dispatch:
+  # 啟用前須完成網站規則、唯讀查票與單筆正式訂位驗證。
   # schedule:
   #   - cron: '0 16 * * *'
 permissions:
@@ -9,12 +10,19 @@ concurrency:
   group: tpass-booking
   cancel-in-progress: false
 jobs:
-  booking:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node src/cli.mjs
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node src/probe.mjs
+        env:
+          KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
+          KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
+          TPASS_CONFIG_JSON: ${{ secrets.TPASS_CONFIG_JSON }}

@@ -9,3 +9,14 @@ test('Taiwan midnight and inclusive 14 days, weekdays only',()=>{assert.equal(pl
 test('confirmed skipped, cancelled missing',()=>{const reservations=[{...plan.targets[0],status:'confirmed'},{...plan.targets[1],status:'cancelled'}];assert.deepEqual(missingReservations(config,{...snapshot,reservations},now),plan.targets.slice(1));});
 test('fail closed on incomplete, stale, future, insufficient or unknown data',()=>{for(const patch of [{complete:false},{queriedAt:'2026-12-06T15:54:59Z'},{queriedAt:'2026-12-06T16:00:01Z'},{to:'2026-12-20'},{reservations:[{...plan.targets[0],status:'unknown'}]}])assert.throws(()=>missingReservations(config,{...snapshot,...patch},now));});
 test('departed outbound omitted',()=>{const p=planTargets(config,new Date('2026-12-07T00:00:00Z'));assert.equal(p.targets[0].time,'18:00');});
+
+test('any confirmed reservation within the allowed window covers that leg once', () => {
+  const windowed = { ...config, trips: [
+    { ...config.trips[0], earliest: '05:50', latest: '06:10' },
+    config.trips[1],
+  ] };
+  const reservations = [{ ...plan.targets[0], time: '06:10', status: 'confirmed' }];
+  assert.equal(missingReservations(windowed, { ...snapshot, reservations }, now).length, 21);
+  const duringWindow = new Date('2026-12-06T22:04:00Z');
+  assert.equal(planTargets(windowed, duringWindow).targets[0].latest, '06:10');
+});
