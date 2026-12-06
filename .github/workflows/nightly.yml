@@ -1,28 +1,41 @@
-name: TPASS 14 weekdays read-only check
+name: Kamalan public connectivity check
 on:
   workflow_dispatch:
-  # Enable only after the selected runner can reach Kamalan and the live workflow is verified.
-  # schedule:
-  #   - cron: '0 * * * *'
-permissions:
-  contents: read
-concurrency:
-  group: tpass-booking
-  cancel-in-progress: false
+permissions: {}
 jobs:
-  check:
+  connectivity:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: node src/fill.mjs
-        env:
-          KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
-          KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
-          TPASS_CONFIG_JSON: ${{ secrets.TPASS_CONFIG_JSON }}
+      - name: Check public login page without credentials
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          url = "https://web.kamalan.com.tw/weborder"
+          try:
+              response = urllib.request.urlopen(url, timeout=25)
+          except urllib.error.HTTPError as exc:
+              response = exc
+
+          with response:
+              body = response.read(32768).decode("utf-8", errors="replace")
+              title = re.search(r"<title\b[^>]*>([^<]{1,160})</title>", body, re.I)
+              identified_text = ("Access Denied", "Forbidden", "Request Rejected",
+                                 "automated access", "automated traffic", "bot traffic",
+                                 "region is not allowed", "country is not allowed",
+                                 "blocked", "Cloudflare", "Akamai", "Incapsula")
+              print(json.dumps({
+                  "status": response.code,
+                  "final_host": urllib.parse.urlsplit(response.url).hostname,
+                  "server": response.headers.get("Server"),
+                  "location": urllib.parse.urlsplit(response.headers.get("Location", "")).hostname,
+                  "content_type": response.headers.get("Content-Type"),
+                  "title": title.group(1).strip() if title else None,
+                  "indicator": [word for word in identified_text if word.lower() in body.lower()],
+              }, ensure_ascii=False))
+          PY
