@@ -20,3 +20,12 @@ test('any confirmed reservation within the allowed window covers that leg once',
   const duringWindow = new Date('2026-12-06T22:04:00Z');
   assert.equal(planTargets(windowed, duringWindow).targets[0].latest, '06:10');
 });
+
+test('the business-day window starts tomorrow and includes 14 weekdays', () => {
+  const saturday = new Date('2026-12-05T02:00:00Z');
+  const plan = planTargets(config, saturday, { weekdaysFromTomorrow: true });
+  assert.equal(plan.from, '2026-12-06');
+  assert.equal(plan.targets[0].date, '2026-12-07');
+  assert.equal(plan.to, '2026-12-24');
+  assert.equal(plan.targets.length, 28);
+});

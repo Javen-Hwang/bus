@@ -103,7 +103,7 @@ export function serviceAvailability(rows, trip, now = new Date()) {
   return { status: services.length ? 'available' : 'sold-out', services };
 }
 
-export async function checkService(page, trip, now = new Date()) {
+export async function findService(page, trip, now = new Date()) {
   await link(page, '預約劃位').click();
   await page.waitForURL(new URL('/mt#/booking', ORIGIN).href);
 
@@ -128,7 +128,12 @@ export async function checkService(page, trip, now = new Date()) {
   if (header?.join('|') !== '搭乘車次|乘車時間|剩餘座位' || rows.length === 0) {
     throw new Error('班次查詢結果無法辨識。');
   }
-  const availability = serviceAvailability(rows, trip, now);
+  return serviceAvailability(rows, trip, now);
+}
+
+export async function checkService(page, trip, now = new Date()) {
+  const availability = await findService(page, trip, now);
+  if (availability.status === 'date-unavailable') return availability;
   await button(page, '回上一步，選擇起訖站與日期').click();
   await select(page, prompt.date).waitFor();
   return availability;

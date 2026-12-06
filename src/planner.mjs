@@ -9,13 +9,23 @@ const sameLeg = (a, b) => a.date === b.date && a.origin === b.origin && a.destin
 const validWindow = ({ time, earliest, latest }) =>
   (earliest === undefined && latest === undefined) ||
   (validTime(earliest) && validTime(latest) && earliest <= time && time <= latest);
-export function planTargets(config, now = new Date()) {
+export function planTargets(config, now = new Date(), { weekdaysFromTomorrow = false } = {}) {
   const ms = +now;
   if (!Number.isFinite(ms) || !config || config.passengers !== 1 || config.daysAhead !== 14 || !Array.isArray(config.weekdays) || config.weekdays.join(',') !== '1,2,3,4,5' || !Array.isArray(config.trips) || config.trips.length !== 2 || !config.trips.every(t => validTrip(t) && validWindow(t)) || config.trips[0].origin !== config.trips[1].destination || config.trips[0].destination !== config.trips[1].origin) throw Error('Invalid configuration');
   const today = dateOf(ms + OFFSET);
   const start = Date.parse(today);
   const targets = [];
-  for (let i=0;i<=config.daysAhead;i++) {
+  let end = config.daysAhead;
+  if (weekdaysFromTomorrow) {
+    let weekdays = 0;
+    for (end = 0; weekdays < config.daysAhead;) {
+      end++;
+      const day = new Date(start + end * DAY).getUTCDay();
+      if (config.weekdays.includes(day)) weekdays++;
+    }
+  }
+  const first = weekdaysFromTomorrow ? 1 : 0;
+  for (let i=first;i<=end;i++) {
     const d = new Date(start+i*DAY);
     if (!config.weekdays.includes(d.getUTCDay())) continue;
     const date = dateOf(+d);
@@ -26,7 +36,7 @@ export function planTargets(config, now = new Date()) {
       targets.push(target);
     }
   }
-  return {from:today,to:dateOf(start+config.daysAhead*DAY),targets};
+  return {from:dateOf(start+first*DAY),to:dateOf(start+end*DAY),targets};
 }
 export function missingReservations(config,snapshot,now=new Date()) {
   const plan = planTargets(config,now);

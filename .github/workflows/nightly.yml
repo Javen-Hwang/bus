@@ -1,18 +1,18 @@
-name: TPASS read-only probe
+name: TPASS 14 weekdays read-only check
 on:
   workflow_dispatch:
-  # 啟用前須完成網站規則、唯讀查票與單筆正式訂位驗證。
+  # Enable only after the selected runner can reach Kamalan and the live workflow is verified.
   # schedule:
-  #   - cron: '0 16 * * *'
+  #   - cron: '0 * * * *'
 permissions:
   contents: read
 concurrency:
   group: tpass-booking
   cancel-in-progress: false
 jobs:
-  probe:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: node src/probe.mjs
+      - run: node src/fill.mjs
         env:
           KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
           KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
