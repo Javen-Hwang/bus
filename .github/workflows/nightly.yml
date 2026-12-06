@@ -38,4 +38,22 @@ jobs:
                   "title": title.group(1).strip() if title else None,
                   "indicator": [word for word in identified_text if word.lower() in body.lower()],
               }, ensure_ascii=False))
+              http_status = response.code
+              resolved = urllib.parse.urlsplit(response.url)
+              title_text = title.group(1).strip() if title else ""
+              expected_page = (
+                  200 <= http_status < 300
+                  and resolved.scheme == "https"
+                  and resolved.hostname == "web.kamalan.com.tw"
+                  and resolved.path.rstrip("/") == "/weborder"
+                  and "葛瑪蘭" in title_text
+                  and "售票" in title_text
+              )
+              ray = response.headers.get("CF-Ray", "")
+              if re.fullmatch(r"[0-9a-fA-F]{8,32}-[A-Z]{3}", ray):
+                  print("Cloudflare Ray ID:", ray)
+              if not expected_page:
+                  print("Kamalan login page was not reached; do not enable the booking schedule.")
+                  raise SystemExit(1)
+              print("Kamalan public login page is reachable. A separate signed-in check is still required.")
           PY
