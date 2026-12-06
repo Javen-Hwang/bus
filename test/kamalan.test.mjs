@@ -72,7 +72,7 @@ const portalPage = `
   </script>
 `;
 
-async function useFixture(run, portal = { body: portalPage }) {
+async function useFixture(run, portal = { body: portalPage }, login = loginPage) {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const visits = [];
@@ -81,7 +81,7 @@ async function useFixture(run, portal = { body: portalPage }) {
     const url = request.origin + request.pathname;
     visits.push(url);
     if (url === base + '/weborder') {
-      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: loginPage });
+      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: login });
     } else if (url === base + '/mt') {
       await route.fulfill({ contentType: 'text/html; charset=utf-8', ...portal });
     } else {
@@ -100,6 +100,14 @@ test('signs in and navigates only to the observed TPASS entrance', async () => {
     await openTpassPortal(page, credentials);
     assert.deepEqual(visits, [base + '/weborder', base + '/mt']);
   });
+});
+
+test('uses the alternate member sign-in form when a login dialog is visible', async () => {
+  const dialog = loginPage.replaceAll('idx-', 'si-').replace('會員登入', '登入');
+  await useFixture(async (page, visits) => {
+    await openTpassPortal(page, credentials);
+    assert.deepEqual(visits, [base + '/weborder', base + '/mt']);
+  }, undefined, dialog);
 });
 
 test('a rejected login stops before following the TPASS link', async () => {

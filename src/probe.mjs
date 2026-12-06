@@ -29,15 +29,20 @@ async function probe() {
 
   let browser;
   let interrupted = true;
+  let stage = '啟動 Chromium';
   try {
     browser = await chromium.launch();
+    stage = '開啟 Chromium 頁面';
     const page = await browser.newPage({ locale: 'zh-TW', timezoneId: 'Asia/Taipei' });
     page.setDefaultTimeout(15_000);
+    stage = '登入葛瑪蘭並進入 TPASS 專區';
     await openTpassPortal(page, { account, password });
 
+    stage = '讀取 TPASS 訂位紀錄頁';
     const history = await inspectReservationHistory(page);
     if (!history.complete) console.log('尚未核對指定卡片的完整訂位紀錄。');
 
+    stage = '查詢班次';
     const counts = {};
     for (const trip of targets) {
       const { status, services } = await checkService(page, trip);
@@ -49,12 +54,8 @@ async function probe() {
     interrupted = false;
     return 0;
   } catch (error) {
-    if (!browser) console.error('無法啟動 Chromium。');
-    else if (error.message.startsWith('葛瑪蘭') || error.message.startsWith('無法確認')) {
-      console.error(error.message);
-    } else {
-      console.error('班次或預約頁無法確認，探測已停止。');
-    }
+    if (stage === '登入葛瑪蘭並進入 TPASS 專區') console.error(error.message);
+    else console.error(`唯讀探測停止於：${stage}。`);
     return 1;
   } finally {
     await browser?.close();

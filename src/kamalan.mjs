@@ -20,20 +20,37 @@ export async function openTpassPortal(page, { account, password }) {
     throw new Error('缺少 KAMALAN_ACCOUNT 或 KAMALAN_PASSWORD。');
   }
 
+  let response;
   try {
-    await page.goto(HOME, { waitUntil: 'domcontentloaded' });
-    if (page.url() !== HOME) throw new Error('Unexpected login URL');
-    await page.locator('#idx-account').fill(account.trim());
-    await page.locator('#idx-pwd').fill(password);
-    await button(page, '會員登入').click();
+    response = await page.goto(HOME, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   } catch (cause) {
-    throw new Error('無法操作葛瑪蘭會員登入頁。', { cause });
+    const code = cause.message.match(/net::ERR_[A-Z_]+/)?.[0];
+    throw new Error(code ? `無法開啟葛瑪蘭會員登入頁（${code}）。` : '無法開啟葛瑪蘭會員登入頁。');
+  }
+  if (!response?.ok()) throw new Error(`葛瑪蘭登入頁回應 HTTP ${response?.status() ?? 'unknown'}。`);
+
+  const homepage = new URL(page.url());
+  if (homepage.origin !== ORIGIN || homepage.pathname !== '/weborder') {
+    throw new Error('葛瑪蘭登入頁轉址與預期不符。');
+  }
+
+  const modalLogin = button(page, '登入');
+  const homepageLogin = button(page, '會員登入');
+  let submit;
+  try {
+    await modalLogin.or(homepageLogin).first().waitFor();
+    const modal = await modalLogin.isVisible();
+    submit = modal ? modalLogin : homepageLogin;
+    await page.locator(modal ? '#si-account' : '#idx-account').fill(account.trim());
+    await page.locator(modal ? '#si-pwd' : '#idx-pwd').fill(password);
+    await submit.click();
+  } catch {
+    throw new Error('無法操作葛瑪蘭會員登入表單。');
   }
 
   const rejected = page.getByRole('dialog').getByText('帳號或密碼不正確', exact);
-  const welcome = page.getByText('歡迎搭乘葛瑪蘭客運', exact);
   try {
-    await rejected.filter({ visible: true }).or(welcome.filter({ visible: true })).waitFor({ state: 'visible' });
+    await Promise.race([rejected.waitFor(), submit.waitFor({ state: 'hidden' })]);
   } catch {
     throw new Error('無法確認葛瑪蘭登入狀態。');
   }
