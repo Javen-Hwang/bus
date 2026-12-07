@@ -1,0 +1,102 @@
+import re
+from .core import parse_orders, future
+
+ROOT = 'https://web.kamalan.com.tw/mt#/'
+LABEL = re.compile(r'\d{4}-\d{2}-\d{2}\([一二三四五六日]\)')
+
+def button(page, name):
+    return page.get_by_role('button', name=name, exact=True)
+
+class Site:
+    def __init__(self, page):
+        self.page = page
+
+    async def navigate(self, route):
+        p = self.page
+        response = await p.goto(ROOT)
+        if response and response.status >= 400:
+            raise ValueError(f'網站拒絕存取 HTTP {response.status}')
+        await p.get_by_text('您目前位於葛瑪蘭客運TPASS班次預約系統', exact=True).wait_for()
+        await p.goto(ROOT + route)
+        await p.wait_for_load_state('networkidle')
+
+    async def orders(self):
+        p = self.page
+        await self.navigate('order')
+        await button(p, '未搭乘').click()
+        await p.wait_for_load_state('networkidle')
+        select = p.get_by_role('combobox')
+        await select.locator('option').first.wait_for(state='attached')
+        labels = await select.locator('option').all_text_contents()
+        if not labels or not all(LABEL.fullmatch(s) for s in labels):
+            raise ValueError('無法完整讀取未搭乘日期')
+        orders = []
+        for label in labels:
+            day = label[:10]
+            await select.select_option(label=label)
+            await p.wait_for_function("d => document.body.innerText.includes('乘車日期： '+d)", arg=day)
+            await p.wait_for_load_state('networkidle')
+            orders.extend(parse_orders(await p.locator('body').inner_text(), day))
+        if labels != await select.locator('option').all_text_contents() or len({o['id'] for o in orders}) != len(orders):
+            raise ValueError('訂單清單在查詢期間改變')
+        return orders
+
+    async def dates(self):
+        await self.navigate('booking')
+        options = self.page.get_by_role('combobox').nth(2).locator('option:not([disabled])')
+        await options.first.wait_for(state='attached')
+        labels = await options.all_text_contents()
+        if not labels or not all(LABEL.fullmatch(s) for s in labels):
+            raise ValueError('無法讀取可訂日期')
+        return [s[:10] for s in labels]
+
+    async def services(self, target):
+        p = self.page
+        await self.navigate('booking')
+        selects = p.get_by_role('combobox')
+        await selects.nth(0).select_option(label=target['origin'])
+        await selects.nth(1).select_option(label=target['destination'])
+        labels = await selects.nth(2).locator('option').all_text_contents()
+        label = next((s for s in labels if s.startswith(target['date']+'(')), None)
+        if label is None:
+            raise ValueError('日期不再開放預約')
+        await selects.nth(2).select_option(label=label)
+        await selects.nth(3).select_option(label=target['earliest'][:2]+':00')
+        await button(p, '下一步，查詢班次').click()
+        table = p.get_by_role('table')
+        await table.wait_for()
+        await p.wait_for_load_state('networkidle')
+        rows = await table.locator('tr').evaluate_all('(els)=>els.map(el=>Array.from(el.cells,c=>c.innerText.trim()))')
+        if not rows or rows[0] != ['搭乘車次', '乘車時間', '剩餘座位'] or len(rows) < 2:
+            raise ValueError('班次清單格式不符')
+        services = []
+        for row in rows[1:]:
+            if len(row) != 3 or row[0].split('\n')[0].strip() != f"{target['origin']} ─ {target['destination']}" or not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d:00', row[1]) or not row[2].isdigit():
+                raise ValueError('班次或起訖站不符')
+            services.append(dict(time=row[1][:5], seats=int(row[2])))
+        return services
+
+    async def book(self, target, service):
+        p = self.page
+        await p.get_by_role('row').filter(has=p.get_by_role('cell', name=service['time']+':00', exact=True)).click()
+        await p.get_by_text('請點選您要預訂的座位號碼。', exact=True).wait_for()
+        text = await p.locator('body').inner_text()
+        for expected in [f"乘車日期： {target['date']}", f"班次： {service['time']}:00", f"起站： {target['origin']}", f"訖站： {target['destination']}"]:
+            if expected not in text:
+                raise ValueError('選位頁與目標不符')
+        seats = await p.get_by_role('button', name=re.compile(r'^\d+$')).all()
+        chosen = None
+        for seat in seats:
+            if await seat.is_enabled():
+                chosen = seat
+                break
+        if chosen is None:
+            raise ValueError('空位已消失')
+        number = (await chosen.inner_text()).strip()
+        await chosen.click()
+        dialog = p.get_by_role('dialog', name='請確認', exact=True)
+        await dialog.wait_for()
+        if f'確認預約 {number} 號位？' not in await dialog.inner_text() or not future(target['date'], service['time']):
+            raise ValueError('確認內容不符或已發車')
+        await button(dialog, '確認').click()
+        await p.get_by_text('月票劃位成功，感謝您的預約', exact=True).wait_for()

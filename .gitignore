@@ -8,3 +8,7 @@ test-results/
 storageState*.json
 auth.json
 *.cookie
+.venv/
+__pycache__/
+.pytest_cache/
+
