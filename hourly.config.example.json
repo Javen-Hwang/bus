@@ -1,0 +1,9 @@
+{
+  "passengers": 1,
+  "trips": [{
+    "origin": "起站",
+    "destination": "迄站",
+    "earliest": "06:00",
+    "latest": "07:00"
+  }]
+}

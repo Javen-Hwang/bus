@@ -41,8 +41,14 @@ export async function openTpassPortal(page, { account, password }) {
     await modalLogin.or(homepageLogin).first().waitFor();
     const modal = await modalLogin.isVisible();
     submit = modal ? modalLogin : homepageLogin;
-    await page.locator(modal ? '#si-account' : '#idx-account').fill(account.trim());
-    await page.locator(modal ? '#si-pwd' : '#idx-pwd').fill(password);
+    if (!modal && !(await page.locator('#idx-account').isVisible())) {
+      await homepageLogin.click();
+      await modalLogin.waitFor();
+      submit = modalLogin;
+    }
+    const useModal = await modalLogin.isVisible();
+    await page.locator(useModal ? '#si-account' : '#idx-account').fill(account.trim());
+    await page.locator(useModal ? '#si-pwd' : '#idx-pwd').fill(password);
     await submit.click();
   } catch {
     throw new Error('無法操作葛瑪蘭會員登入表單。');
@@ -61,7 +67,9 @@ export async function openTpassPortal(page, { account, password }) {
   try {
     await link(page, '宜蘭TPASS班次訂位').first().click();
     const notice = page.getByRole('dialog').filter({ hasText: '本項服務僅提供TPASS通勤月票使用' });
-    await button(notice, '確定').click();
+    const welcome = page.getByText('您目前位於葛瑪蘭客運TPASS班次預約系統', exact);
+    await notice.or(welcome).first().waitFor();
+    if (await notice.isVisible()) await button(notice, '確定').click();
     await page.waitForURL(PORTAL);
     await page.getByText('您目前位於葛瑪蘭客運TPASS班次預約系統', exact).waitFor();
   } catch {
@@ -133,3 +141,4 @@ export async function checkService(page, trip, now = new Date()) {
   await select(page, prompt.date).waitFor();
   return availability;
 }
+
