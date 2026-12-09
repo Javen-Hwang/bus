@@ -3,6 +3,9 @@ import argparse
 import asyncio
 import json
 import os
+
+import httpx
+
 from .app import Controller, PRIVATE
 from .core import validate_config
 from .ticket_report import publish_ticket_report
@@ -30,6 +33,10 @@ async def main(commit=False):
                 orders = await controller.site().orders()
                 await publish_ticket_report(report_repository, report_token, orders)
                 print('Private ticket report refreshed.')
+            except httpx.HTTPStatusError as exc:
+                service = 'GitHub' if exc.request.url.host == 'api.github.com' else 'website'
+                print(f'::warning::Private ticket report was not refreshed ({service} HTTP '
+                      f'{exc.response.status_code} on {exc.request.method}).')
             except Exception as exc:
                 print(f'::warning::Private ticket report was not refreshed ({type(exc).__name__}).')
     except Exception as exc:
