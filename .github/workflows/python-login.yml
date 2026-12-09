@@ -40,6 +40,8 @@ jobs:
           TPASS_HOURLY_CONFIG_JSON: ${{ secrets.TPASS_HOURLY_CONFIG_JSON }}
           TPASS_HEADLESS: 'true'
           TPASS_COMMIT: ${{ github.event_name == 'schedule' }}
+          TPASS_REPORT_REPOSITORY: ${{ vars.TPASS_REPORT_REPOSITORY }}
+          TPASS_REPORT_TOKEN: ${{ secrets.TPASS_REPORT_TOKEN }}
         run: |
           if "%TPASS_COMMIT%"=="true" (
             .\.venv\Scripts\python.exe -m python_api.cloud_check --commit
