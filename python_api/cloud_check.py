@@ -7,8 +7,10 @@ import os
 import httpx
 
 from .app import Controller, PRIVATE
-from .core import validate_config
-from .ticket_report import publish_ticket_report
+from datetime import datetime
+
+from .core import TAIPEI, validate_config
+from .ticket_report import publish_ticket_report, render_ticket_report
 
 async def main(commit=False):
     controller = Controller()
@@ -31,6 +33,10 @@ async def main(commit=False):
         if report_repository and report_token:
             try:
                 orders = await controller.site().orders()
+                private_report = PRIVATE / 'ticket-report.md'
+                temporary_report = private_report.with_suffix('.tmp')
+                temporary_report.write_text(render_ticket_report(orders, datetime.now(TAIPEI)), encoding='utf-8')
+                temporary_report.replace(private_report)
                 await publish_ticket_report(report_repository, report_token, orders)
                 print('Private ticket report refreshed.')
             except httpx.HTTPStatusError as exc:

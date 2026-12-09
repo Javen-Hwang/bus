@@ -39,6 +39,13 @@ async def publish_ticket_report(repository, token, orders):
     async with httpx.AsyncClient(base_url='https://api.github.com', headers=headers, timeout=20) as client:
         repo_path = f'/repos/{repository}'
         response = await client.get(repo_path)
+        if response.status_code == 404:
+            account = await client.get('/user')
+            if account.is_success:
+                owner_matches = account.json().get('login', '').lower() == repository.split('/')[0].lower()
+                print(f'GitHub ticket report credential authenticated; repository owner match: {owner_matches}.')
+            else:
+                print(f'GitHub ticket report credential check returned HTTP {account.status_code}.')
         response.raise_for_status()
         repo = response.json()
         if repo.get('private') is not True or repo.get('full_name', '').lower() != repository.lower():
