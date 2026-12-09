@@ -5,6 +5,7 @@ import json
 import os
 from .app import Controller, PRIVATE
 from .core import validate_config
+from .ticket_report import publish_ticket_report
 
 async def main(commit=False):
     controller = Controller()
@@ -22,6 +23,15 @@ async def main(commit=False):
             result = await controller.run(commit=True)
         counts = result['result']
         print(json.dumps(dict({k: counts[k] for k in ('existing', 'sold_out', 'available')}, booked=len(counts['booked']), mode='booking' if commit else 'read-only')))
+        report_repository = os.getenv('TPASS_REPORT_REPOSITORY')
+        report_token = os.getenv('TPASS_REPORT_TOKEN')
+        if report_repository and report_token:
+            try:
+                orders = await controller.site().orders()
+                await publish_ticket_report(report_repository, report_token, orders)
+                print('Private ticket report refreshed.')
+            except Exception as exc:
+                print(f'::warning::Private ticket report was not refreshed ({type(exc).__name__}).')
     except Exception as exc:
         # Do not expose credentials, page contents, order numbers or traces in CI.
         print(json.dumps({'failed_stage': stage, 'error_type': type(exc).__name__,
