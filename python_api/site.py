@@ -9,9 +9,10 @@ LABEL = re.compile(r'\d{4}-\d{2}-\d{2}\([一二三四五六日]\)')
 
 
 class OrderReadTimeout(TimeoutError):
-    def __init__(self, step):
+    def __init__(self, step, details=None):
         super().__init__('訂單查詢逾時')
         self.step = step
+        self.details = details
 
 def button(page, name):
     return page.get_by_role('button', name=name, exact=True)
@@ -34,6 +35,7 @@ class Site:
     async def orders(self):
         p = self.page
         step = 'open-order-page'
+        day = None
         try:
             await self.navigate('order')
             step = 'open-upcoming-orders'
@@ -52,8 +54,10 @@ class Site:
                 step = 'load-selected-orders'
                 snapshot = await p.wait_for_function(r"""day => {
                     const text = document.body.innerText;
-                    const dates = [...text.matchAll(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/g)];
-                    return dates.length > 0 && dates.every(match => match[1] === day) && text;
+                    const orders = text.split(/(?=MT\d+\b)/).filter(block => /^MT\d+\b/.test(block));
+                    return orders.length > 0 && orders.every(block =>
+                        block.match(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/)?.[1] === day
+                    ) && text;
                 }""", arg=day)
                 try:
                     orders.extend(parse_orders(await snapshot.json_value(), day))
@@ -63,7 +67,25 @@ class Site:
             if labels != await select.locator('option').all_text_contents() or len({o['id'] for o in orders}) != len(orders):
                 raise ValueError('訂單清單在查詢期間改變')
         except PlaywrightTimeoutError as exc:
-            raise OrderReadTimeout(step) from exc
+            details = None
+            if step == 'load-selected-orders' and not p.is_closed():
+                try:
+                    details = await p.evaluate(r"""day => {
+                        const text = document.body.innerText;
+                        const orders = text.split(/(?=MT\d+\b)/).filter(block => /^MT\d+\b/.test(block));
+                        const dates = orders.map(block =>
+                            block.match(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/)?.[1]);
+                        return {
+                            selection_matches: [...document.querySelectorAll('select')].some(select =>
+                                select.selectedOptions[0]?.textContent?.startsWith(day)),
+                            order_blocks: orders.length,
+                            matching_dates: dates.filter(date => date === day).length,
+                            other_dates: dates.filter(date => date && date !== day).length
+                        };
+                    }""", day)
+                except Exception:
+                    pass
+            raise OrderReadTimeout(step, details) from exc
         self.verified_orders = orders
         return orders
 

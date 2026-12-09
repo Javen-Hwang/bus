@@ -53,6 +53,8 @@ async def main(commit=False):
                       'login': controller.login_diagnostic}
         if isinstance(exc, OrderReadTimeout):
             diagnostic['order_step'] = exc.step
+            if exc.details is not None:
+                diagnostic['order_ui'] = exc.details
         print(json.dumps(diagnostic))
         raise SystemExit('Run stopped. Check configuration, connectivity and orders before any retry; no automatic resubmission.') from None
     finally:
