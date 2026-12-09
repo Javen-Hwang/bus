@@ -1,0 +1,32 @@
+name: GitHub cloud TPASS read-only verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cloud-login.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tpass-booking
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r python_api/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify login and orders without booking
+        env:
+          KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
+          KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
+          TPASS_HOURLY_CONFIG_JSON: ${{ secrets.TPASS_HOURLY_CONFIG_JSON }}
+          TPASS_HEADLESS: 'true'
+        run: python -m python_api.cloud_check
