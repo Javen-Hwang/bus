@@ -1,11 +1,12 @@
-"""Fresh login and read-only verification. Never submits reservations."""
+"""Fresh login; read-only by default, scheduled booking requires explicit opt-in."""
+import argparse
 import asyncio
 import json
 import os
 from .app import Controller, PRIVATE
 from .core import validate_config
 
-async def main():
+async def main(commit=False):
     controller = Controller()
     stage = 'configuration'
     try:
@@ -16,15 +17,20 @@ async def main():
         await controller.auto_login()
         stage = 'read-only-availability'
         result = await controller.run(commit=False)
+        if commit:
+            stage = 'booking-and-reconciliation'
+            result = await controller.run(commit=True)
         counts = result['result']
-        print(json.dumps({k: counts[k] for k in ('existing', 'sold_out', 'available')}))
+        print(json.dumps(dict({k: counts[k] for k in ('existing', 'sold_out', 'available')}, booked=len(counts['booked']), mode='booking' if commit else 'read-only')))
     except Exception as exc:
         # Do not expose credentials, page contents, order numbers or traces in CI.
         print(json.dumps({'failed_stage': stage, 'error_type': type(exc).__name__,
                           'login': controller.login_diagnostic}))
-        raise SystemExit('Login/check failed. Check secrets, connectivity or interactive verification. No booking submitted.') from None
+        raise SystemExit('Run stopped. Check configuration, connectivity and orders before any retry; no automatic resubmission.') from None
     finally:
         await controller.close()
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--commit', action='store_true')
+    asyncio.run(main(commit=parser.parse_args().commit))
