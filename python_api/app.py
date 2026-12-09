@@ -41,6 +41,7 @@ class Controller:
         self.verified = False
         self.last = None
         self.next_run = None
+        self.login_diagnostic = {'step': 'not-started'}
 
     @asynccontextmanager
     async def exclusive(self):
@@ -66,7 +67,9 @@ class Controller:
         context = await self.browser.new_context(locale='zh-TW', timezone_id='Asia/Taipei')
         self.page = await context.new_page()
         self.page.set_default_timeout(20000)
+        self.login_diagnostic = {'step': 'login-page'}
         response = await self.page.goto('https://web.kamalan.com.tw/weborder#/')
+        self.login_diagnostic['upstream_status'] = response.status if response else None
         if not response or response.status != 200:
             raise HTTPException(502, '登入頁無法存取；不繞過網站封鎖')
         return {'message': '請在瀏覽器登入，並點選宜蘭 TPASS 班次訂位。此工作階段僅保留於記憶體。'}
@@ -90,18 +93,25 @@ class Controller:
     async def auto_login(self):
         account = os.getenv('KAMALAN_ACCOUNT')
         password = os.getenv('KAMALAN_PASSWORD')
+        self.login_diagnostic = {'step': 'credentials', 'account_present': bool(account), 'password_present': bool(password)}
         if not account or not password:
             raise HTTPException(409, '請在啟動 Python 的環境設定 KAMALAN_ACCOUNT 與 KAMALAN_PASSWORD')
         await self.open_login()
         p = self.page
-        await p.goto('https://web.kamalan.com.tw/mt')
+        self.login_diagnostic = {'step': 'tpass-page'}
+        response = await p.goto('https://web.kamalan.com.tw/mt')
+        self.login_diagnostic['upstream_status'] = response.status if response else None
+        if not response or response.status != 200:
+            raise HTTPException(502, 'TPASS 頁無法存取')
         await p.wait_for_load_state('networkidle')
         if '/weborder' in p.url:
+            self.login_diagnostic = {'step': 'login-form'}
             await p.get_by_placeholder('請輸入電子信箱或行動電話', exact=True).filter(visible=True).fill(account)
             await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).fill(password)
             await p.get_by_role('button', name='會員登入', exact=True).filter(visible=True).click()
             await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).wait_for(state='hidden')
         # Authentication is proven by reading actual orders, not a redirect.
+        self.login_diagnostic = {'step': 'orders'}
         orders = await self.site().orders()
         return {'authenticated': True, 'order_count': len(orders)}
 

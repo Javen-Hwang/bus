@@ -20,7 +20,8 @@ async def main():
         print(json.dumps({k: counts[k] for k in ('existing', 'sold_out', 'available')}))
     except Exception as exc:
         # Do not expose credentials, page contents, order numbers or traces in CI.
-        print(json.dumps({'failed_stage': stage, 'error_type': type(exc).__name__}))
+        print(json.dumps({'failed_stage': stage, 'error_type': type(exc).__name__,
+                          'login': controller.login_diagnostic}))
         raise SystemExit('Login/check failed. Check secrets, connectivity or interactive verification. No booking submitted.') from None
     finally:
         await controller.close()
