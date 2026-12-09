@@ -18,17 +18,17 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        shell: powershell
+        shell: cmd
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: |
-          if (-not $env:TPASS_PYTHON -or -not (Test-Path -LiteralPath $env:TPASS_PYTHON)) { throw 'Runner TPASS_PYTHON is not configured' }
-          & $env:TPASS_PYTHON -m venv .venv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if not defined TPASS_PYTHON exit /b 1
+          "%TPASS_PYTHON%" -m venv .venv
+          if errorlevel 1 exit /b 1
           .\.venv\Scripts\python.exe -m pip install -r python_api/requirements.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           .\.venv\Scripts\python.exe -m playwright install chromium
       - name: Login and verify without booking
         env:
