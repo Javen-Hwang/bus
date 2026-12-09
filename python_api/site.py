@@ -1,8 +1,17 @@
 import re
+
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
 from .core import parse_orders, future
 
 ROOT = 'https://web.kamalan.com.tw/mt#/'
 LABEL = re.compile(r'\d{4}-\d{2}-\d{2}\([一二三四五六日]\)')
+
+
+class OrderReadTimeout(TimeoutError):
+    def __init__(self, step):
+        super().__init__('訂單查詢逾時')
+        self.step = step
 
 def button(page, name):
     return page.get_by_role('button', name=name, exact=True)
@@ -14,32 +23,47 @@ class Site:
 
     async def navigate(self, route):
         p = self.page
-        response = await p.goto(ROOT)
+        response = await p.goto(ROOT, wait_until='domcontentloaded' if route == 'order' else 'load')
         if response and response.status >= 400:
             raise ValueError(f'網站拒絕存取 HTTP {response.status}')
         await p.get_by_text('您目前位於葛瑪蘭客運TPASS班次預約系統', exact=True).wait_for()
-        await p.goto(ROOT + route)
-        await p.wait_for_load_state('networkidle')
+        await p.goto(ROOT + route, wait_until='domcontentloaded')
+        if route != 'order':
+            await p.wait_for_load_state('networkidle')
 
     async def orders(self):
         p = self.page
-        await self.navigate('order')
-        await button(p, '未搭乘').click()
-        await p.wait_for_load_state('networkidle')
-        select = p.get_by_role('combobox')
-        await select.locator('option').first.wait_for(state='attached')
-        labels = await select.locator('option').all_text_contents()
-        if not labels or not all(LABEL.fullmatch(s) for s in labels):
-            raise ValueError('無法完整讀取未搭乘日期')
-        orders = []
-        for label in labels:
-            day = label[:10]
-            await select.select_option(label=label)
-            await p.wait_for_function("d => document.body.innerText.includes('乘車日期： '+d)", arg=day)
-            await p.wait_for_load_state('networkidle')
-            orders.extend(parse_orders(await p.locator('body').inner_text(), day))
-        if labels != await select.locator('option').all_text_contents() or len({o['id'] for o in orders}) != len(orders):
-            raise ValueError('訂單清單在查詢期間改變')
+        step = 'open-order-page'
+        try:
+            await self.navigate('order')
+            step = 'open-upcoming-orders'
+            await button(p, '未搭乘').click()
+            step = 'load-order-date-options'
+            select = p.get_by_role('combobox')
+            await select.locator('option').first.wait_for(state='attached')
+            labels = await select.locator('option').all_text_contents()
+            if not labels or not all(LABEL.fullmatch(s) for s in labels):
+                raise ValueError('無法完整讀取未搭乘日期')
+            orders = []
+            for label in labels:
+                day = label[:10]
+                step = 'select-order-date'
+                await select.select_option(label=label)
+                step = 'load-selected-orders'
+                snapshot = await p.wait_for_function(r"""day => {
+                    const text = document.body.innerText;
+                    const dates = [...text.matchAll(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/g)];
+                    return dates.length > 0 && dates.every(match => match[1] === day) && text;
+                }""", arg=day)
+                try:
+                    orders.extend(parse_orders(await snapshot.json_value(), day))
+                finally:
+                    await snapshot.dispose()
+            step = 'verify-order-list'
+            if labels != await select.locator('option').all_text_contents() or len({o['id'] for o in orders}) != len(orders):
+                raise ValueError('訂單清單在查詢期間改變')
+        except PlaywrightTimeoutError as exc:
+            raise OrderReadTimeout(step) from exc
         self.verified_orders = orders
         return orders
 

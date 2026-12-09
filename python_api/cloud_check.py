@@ -9,6 +9,7 @@ import httpx
 
 from .app import Controller, PRIVATE
 from .core import TAIPEI, validate_config
+from .site import OrderReadTimeout
 from .ticket_report import publish_ticket_report, render_ticket_report
 
 async def main(commit=False):
@@ -48,8 +49,11 @@ async def main(commit=False):
                 print(f'::warning::Private ticket report was not refreshed ({type(exc).__name__}).')
     except Exception as exc:
         # Do not expose credentials, page contents, order numbers or traces in CI.
-        print(json.dumps({'failed_stage': stage, 'error_type': type(exc).__name__,
-                          'login': controller.login_diagnostic}))
+        diagnostic = {'failed_stage': stage, 'error_type': type(exc).__name__,
+                      'login': controller.login_diagnostic}
+        if isinstance(exc, OrderReadTimeout):
+            diagnostic['order_step'] = exc.step
+        print(json.dumps(diagnostic))
         raise SystemExit('Run stopped. Check configuration, connectivity and orders before any retry; no automatic resubmission.') from None
     finally:
         await controller.close()
