@@ -23,11 +23,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - run: |
-          python -m venv .venv
+          if (-not $env:TPASS_PYTHON -or -not (Test-Path -LiteralPath $env:TPASS_PYTHON)) { throw 'Runner TPASS_PYTHON is not configured' }
+          & $env:TPASS_PYTHON -m venv .venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe -m pip install -r python_api/requirements.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe -m playwright install chromium
