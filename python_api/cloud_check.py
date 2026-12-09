@@ -3,12 +3,11 @@ import argparse
 import asyncio
 import json
 import os
+from datetime import datetime
 
 import httpx
 
 from .app import Controller, PRIVATE
-from datetime import datetime
-
 from .core import TAIPEI, validate_config
 from .ticket_report import publish_ticket_report, render_ticket_report
 
@@ -32,7 +31,9 @@ async def main(commit=False):
         report_token = os.getenv('TPASS_REPORT_TOKEN')
         if report_repository and report_token:
             try:
-                orders = await controller.site().orders()
+                orders = controller.verified_orders
+                if orders is None:
+                    raise ValueError('No verified orders are available for the ticket report')
                 private_report = PRIVATE / 'ticket-report.md'
                 temporary_report = private_report.with_suffix('.tmp')
                 temporary_report.write_text(render_ticket_report(orders, datetime.now(TAIPEI)), encoding='utf-8')

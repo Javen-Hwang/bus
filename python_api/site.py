@@ -10,6 +10,7 @@ def button(page, name):
 class Site:
     def __init__(self, page):
         self.page = page
+        self.verified_orders = None
 
     async def navigate(self, route):
         p = self.page
@@ -39,6 +40,7 @@ class Site:
             orders.extend(parse_orders(await p.locator('body').inner_text(), day))
         if labels != await select.locator('option').all_text_contents() or len({o['id'] for o in orders}) != len(orders):
             raise ValueError('訂單清單在查詢期間改變')
+        self.verified_orders = orders
         return orders
 
     async def dates(self):

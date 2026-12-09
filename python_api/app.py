@@ -39,6 +39,7 @@ class Controller:
         self.playwright = self.browser = self.page = None
         self.enabled = False
         self.verified = False
+        self.verified_orders = None
         self.last = None
         self.next_run = None
         self.login_diagnostic = {'step': 'not-started'}
@@ -86,6 +87,7 @@ class Controller:
                 holidays.update(calendar_map(response.json(), year))
         days = eligible_dates(offered, holidays, trip)
         result = await replenish(site, days, trip, commit)
+        self.verified_orders = site.verified_orders
         self.last = {'at': datetime.now(TAIPEI).isoformat(), 'mode': 'booking' if commit else 'read-only', 'result': result}
         self.verified = True
         return self.last
