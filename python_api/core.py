@@ -88,10 +88,22 @@ async def replenish(site, days, trip, commit=False, now=None):
         service = choose(await site.services(target), target, now)
         if not service:
             continue
-        await site.book(target, service)
+        before_ids = {o['id'] for o in orders}
+        submission_error = None
+        seat = None
+        try:
+            seat = await site.book(target, service)
+        except Exception as exc:
+            # A click timeout can occur after the server accepted the booking.
+            # Read orders once; never retry the submission.
+            submission_error = exc
         orders = await site.orders()
-        confirmed = [o for o in orders if covered([o], target) and o['time'] == service['time']]
+        confirmed = [o for o in orders if covered([o], target) and o['time'] == service['time'] and o['id'] not in before_ids]
+        if submission_error and not confirmed:
+            raise submission_error
         if len(confirmed) != 1:
             raise ValueError('提交後無法確認唯一訂單，停止且不重送')
+        if seat is not None and confirmed[0].get('seat') != seat:
+            raise ValueError('提交後座號不符，停止且不重送')
         result['booked'].extend(confirmed)
     return result

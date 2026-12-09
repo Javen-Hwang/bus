@@ -79,7 +79,7 @@ class Site:
     async def book(self, target, service):
         p = self.page
         await p.get_by_role('row').filter(has=p.get_by_role('cell', name=service['time']+':00', exact=True)).click()
-        await p.get_by_text('請點選您要預訂的座位號碼。', exact=True).wait_for()
+        await p.get_by_text('請點選您要預訂的座位號碼。', exact=False).wait_for()
         text = await p.locator('body').inner_text()
         for expected in [f"乘車日期： {target['date']}", f"班次： {service['time']}:00", f"起站： {target['origin']}", f"訖站： {target['destination']}"]:
             if expected not in text:
@@ -94,9 +94,10 @@ class Site:
             raise ValueError('空位已消失')
         number = (await chosen.inner_text()).strip()
         await chosen.click()
-        dialog = p.get_by_role('dialog', name='請確認', exact=True)
-        await dialog.wait_for()
-        if f'確認預約 {number} 號位？' not in await dialog.inner_text() or not future(target['date'], service['time']):
+        # The live modal is a container, not necessarily an ARIA dialog.
+        await p.get_by_text(f'確認預約 {number} 號位？', exact=True).wait_for()
+        if not future(target['date'], service['time']):
             raise ValueError('確認內容不符或已發車')
-        await button(dialog, '確認').click()
-        await p.get_by_text('月票劃位成功，感謝您的預約', exact=True).wait_for()
+        await button(p, '確認').click()
+        # Order reconciliation is authoritative, including direct redirects.
+        return number

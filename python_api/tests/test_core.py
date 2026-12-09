@@ -57,6 +57,19 @@ def test_dry_run_then_booking_then_skip():
         assert result['existing'] == 1 and site.submits == 1
     asyncio.run(run())
 
+def test_timeout_after_accepted_booking_is_reconciled_without_retry():
+    async def run():
+        site = FakeSite()
+        async def accepted_then_timeout(target, service):
+            site.submits += 1
+            site.records = [dict(target, time=service['time'], id='MT3334798', seat='2')]
+            raise TimeoutError('confirmation disappeared after acceptance')
+        site.book = accepted_then_timeout
+        result = await replenish(site, [DAY], TRIP, True, NOW)
+        assert result['booked'][0]['id'] == 'MT3334798'
+        assert site.submits == 1
+    asyncio.run(run())
+
 def test_pre_submit_recheck_and_uncertain_submit():
     async def run():
         site = FakeSite()
