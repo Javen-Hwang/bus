@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/python-login.yml'
       - 'python_api/cloud_check.py'
+      - 'python_api/app.py'
 permissions:
   contents: read
 concurrency:

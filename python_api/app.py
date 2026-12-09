@@ -106,10 +106,21 @@ class Controller:
         await p.wait_for_load_state('networkidle')
         if '/weborder' in p.url:
             self.login_diagnostic = {'step': 'login-form'}
-            await p.get_by_placeholder('請輸入電子信箱或行動電話', exact=True).filter(visible=True).fill(account)
-            await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).fill(password)
-            await p.get_by_role('button', name='會員登入', exact=True).filter(visible=True).click()
-            await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).wait_for(state='hidden')
+            # The public announcement dialog covers the homepage login form.
+            announcement = p.locator('[role="dialog"] .pop-model-close')
+            if await announcement.is_visible():
+                await announcement.click()
+                await announcement.wait_for(state='hidden')
+            modal_login = p.get_by_role('button', name='登入', exact=True)
+            use_modal = await modal_login.is_visible()
+            account_field = p.locator('#si-account' if use_modal else '#idx-account')
+            password_field = p.locator('#si-pwd' if use_modal else '#idx-pwd')
+            await account_field.fill(account.strip())
+            await password_field.fill(password)
+            self.login_diagnostic = {'step': 'submit-login'}
+            submit = modal_login if use_modal else p.get_by_role('button', name='會員登入', exact=True)
+            await submit.click()
+            await password_field.wait_for(state='hidden')
         # Authentication is proven by reading actual orders, not a redirect.
         self.login_diagnostic = {'step': 'orders'}
         orders = await self.site().orders()
