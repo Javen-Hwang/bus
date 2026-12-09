@@ -1,0 +1,26 @@
+name: Python TPASS login and read-only check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tpass-booking
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r python_api/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Login and verify without booking
+        env:
+          KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
+          KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
+          TPASS_HOURLY_CONFIG_JSON: ${{ secrets.TPASS_HOURLY_CONFIG_JSON }}
+          TPASS_HEADLESS: 'true'
+        run: python -m python_api.cloud_check

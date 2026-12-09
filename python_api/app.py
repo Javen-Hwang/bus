@@ -62,7 +62,7 @@ class Controller:
             self.playwright = await async_playwright().start()
         if self.browser:
             await self.browser.close()
-        self.browser = await self.playwright.chromium.launch(headless=False, executable_path=os.getenv('TPASS_CHROMIUM_PATH'))
+        self.browser = await self.playwright.chromium.launch(headless=os.getenv('TPASS_HEADLESS') == 'true', executable_path=os.getenv('TPASS_CHROMIUM_PATH'))
         context = await self.browser.new_context(locale='zh-TW', timezone_id='Asia/Taipei')
         self.page = await context.new_page()
         self.page.set_default_timeout(20000)
@@ -86,6 +86,24 @@ class Controller:
         self.last = {'at': datetime.now(TAIPEI).isoformat(), 'mode': 'booking' if commit else 'read-only', 'result': result}
         self.verified = True
         return self.last
+
+    async def auto_login(self):
+        account = os.getenv('KAMALAN_ACCOUNT')
+        password = os.getenv('KAMALAN_PASSWORD')
+        if not account or not password:
+            raise HTTPException(409, '請在啟動 Python 的環境設定 KAMALAN_ACCOUNT 與 KAMALAN_PASSWORD')
+        await self.open_login()
+        p = self.page
+        await p.goto('https://web.kamalan.com.tw/mt')
+        await p.wait_for_load_state('networkidle')
+        if '/weborder' in p.url:
+            await p.get_by_placeholder('請輸入電子信箱或行動電話', exact=True).filter(visible=True).fill(account)
+            await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).fill(password)
+            await p.get_by_role('button', name='會員登入', exact=True).filter(visible=True).click()
+            await p.get_by_placeholder('請輸入密碼', exact=True).filter(visible=True).wait_for(state='hidden')
+        # Authentication is proven by reading actual orders, not a redirect.
+        orders = await self.site().orders()
+        return {'authenticated': True, 'order_count': len(orders)}
 
     async def scheduler(self):
         while True:
@@ -144,6 +162,17 @@ async def orders():
             raise
         except Exception:
             raise HTTPException(502, '無法完整查詢訂單；請檢查登入及網站') from None
+
+@app.post('/login/auto', dependencies=[Security(authorize)])
+async def auto_login():
+    async with controller.exclusive():
+        try:
+            return await controller.auto_login()
+        except HTTPException:
+            raise
+        except Exception:
+            controller.enabled = controller.verified = False
+            raise HTTPException(502, '自動登入未驗證成功；請檢查帳密、驗證碼或網站，不會自動重試') from None
 
 class RunRequest(BaseModel):
     commit: StrictBool = False
