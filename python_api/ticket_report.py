@@ -61,4 +61,17 @@ async def publish_ticket_report(repository, token, orders):
             response.raise_for_status()
             update['sha'] = response.json()['sha']
         response = await client.put(path, json=update)
+        if response.status_code == 403:
+            try:
+                message = response.json().get('message', '').lower()
+            except (AttributeError, ValueError):
+                message = ''
+            if 'resource not accessible by personal access token' in message:
+                print('GitHub rejected this personal access token for report writes; Contents write is required.')
+            elif any(term in message for term in ('protected branch', 'repository rule', 'rule violations')):
+                print('GitHub rejected the report write because of a branch or repository rule.')
+            elif 'rate limit' in message or response.headers.get('x-ratelimit-remaining') == '0':
+                print('GitHub rate-limited the report write.')
+            else:
+                print('GitHub denied the report write without a recognized reason.')
         response.raise_for_status()
