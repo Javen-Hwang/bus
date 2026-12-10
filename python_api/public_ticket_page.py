@@ -19,6 +19,7 @@ def write_public_ticket_page(directory, orders, checked_at):
     output.mkdir(parents=True, exist_ok=False)
     escaped = template.substitute(
         checked_at=checked_at.strftime('%Y-%m-%d %H:%M:%S'),
+        checked_at_iso=checked_at.isoformat(timespec='seconds'),
         ticket_count=len(orders),
         ticket_rows='\n'.join(rows),
     )

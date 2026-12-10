@@ -11,6 +11,7 @@
     main { width: min(100% - 2rem, 45rem); margin: clamp(2.5rem, 9vw, 6rem) auto; }
     h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: -.04em; }
     .stamp { margin: .35rem 0 2rem; color: #43594f; }
+    .stale { color: #90421e; font-weight: 650; }
     .card { border: 1px solid #d4e0d8; background: #fff; border-radius: 1rem; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     caption { text-align: left; color: #fff; background: #164b3c; padding: 1rem 1.25rem; font-weight: 700; }
@@ -26,7 +27,8 @@
   <main>
     <header>
       <h1>TPASS 已訂班次</h1>
-      <p class="stamp">最後成功查詢：$checked_at（台灣時間）</p>
+      <p class="stamp">資料更新日期時間：<time id="updated-at" datetime="$checked_at_iso">$checked_at</time>（台灣時間）</p>
+      <p class="stale" id="stale" hidden>這份車票資料已超過一小時未更新。</p>
     </header>
     <section class="card" aria-label="已訂班次">
       <table>
@@ -39,5 +41,14 @@ $ticket_rows
     </section>
     <footer>本頁於整點補訂成功後更新，班次時間以台灣時間為準。</footer>
   </main>
+  <script>
+    const updated = Date.parse(document.getElementById('updated-at').dateTime);
+    const warning = document.getElementById('stale');
+    function showStaleStatus() {
+      warning.hidden = !Number.isFinite(updated) || Date.now() - updated < 3600000;
+    }
+    showStaleStatus();
+    setInterval(showStaleStatus, 60000);
+  </script>
 </body>
 </html>
