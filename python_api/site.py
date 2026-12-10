@@ -55,14 +55,15 @@ class Site:
         try:
             return await self._read_orders()
         except OrderReadTimeout as exc:
-            if not exc.details or not (
+            stale_date = exc.details and (
                 exc.step == 'load-selected-orders'
                 and exc.details['matching_dates'] == 0
                 and exc.details['other_dates'] > 0
-            ):
+            )
+            if exc.step != 'open-upcoming-orders' and not stale_date:
                 raise
-            # The selector changed but the SPA kept showing the previous date.
-            # Start a fresh document and reread the full list without submitting.
+            # Abandon stale SPA state and repeat only the order read. This also
+            # applies during reconciliation after a possibly accepted booking.
             await self.page.goto(ROOT, wait_until='domcontentloaded')
             await self.page.reload(wait_until='domcontentloaded')
             return await self._read_orders()
@@ -101,7 +102,13 @@ class Site:
                 raise ValueError('訂單清單在查詢期間改變')
         except PlaywrightTimeoutError as exc:
             details = None
-            if step == 'load-selected-orders' and not p.is_closed():
+            if step == 'open-upcoming-orders' and not p.is_closed():
+                details = {
+                    'on_order_route': p.url.rstrip('/') == ROOT + 'order',
+                    'on_login_page': '/weborder' in p.url,
+                    'upcoming_button_visible': await button(p, '未搭乘').first.is_visible(),
+                }
+            elif step == 'load-selected-orders' and not p.is_closed():
                 try:
                     details = await p.evaluate(r"""day => {
                         const text = document.body.innerText;
