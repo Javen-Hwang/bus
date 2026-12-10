@@ -8,6 +8,24 @@ ROOT = 'https://web.kamalan.com.tw/mt#/'
 LABEL = re.compile(r'\d{4}-\d{2}-\d{2}\([一二三四五六日]\)')
 
 
+# The date picker and the cards update separately during the Vue loading overlay.
+ORDER_SNAPSHOT = r"""requestedDay => {
+    const select = document.querySelector('.b-overlay-wrap select');
+    const panel = select?.closest('.b-overlay-wrap');
+    if (!panel || panel.getAttribute('aria-busy') === 'true') return false;
+    const label = select.selectedOptions[0]?.textContent;
+    const day = requestedDay ?? label?.slice(0, 10);
+    if (!day || !label?.startsWith(day)) return false;
+    const cards = [...panel.querySelectorAll('.ticket-style')]
+        .filter(card => card.getClientRects().length)
+        .map(card => card.innerText);
+    return cards.length > 0 && cards.every(text =>
+        /\bMT\d+\b/.test(text) &&
+        text.match(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/)?.[1] === day
+    ) && cards.join('\n');
+}"""
+
+
 class OrderReadTimeout(TimeoutError):
     def __init__(self, step, details=None):
         super().__init__('訂單查詢逾時')
@@ -61,14 +79,8 @@ class Site:
             select = p.get_by_role('combobox')
             await select.locator('option').first.wait_for(state='attached')
             step = 'load-initial-orders'
-            await p.wait_for_function(r"""() => {
-                const label = document.querySelector('select')?.selectedOptions[0]?.textContent;
-                const day = label?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-                const text = document.body.innerText;
-                return day && /\bMT\d+\b/.test(text) &&
-                    [...text.matchAll(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/g)]
-                        .some(match => match[1] === day);
-            }""")
+            initial = await p.wait_for_function(ORDER_SNAPSHOT)
+            await initial.dispose()
             labels = await select.locator('option').all_text_contents()
             if not labels or not all(LABEL.fullmatch(s) for s in labels):
                 raise ValueError('無法完整讀取未搭乘日期')
@@ -76,16 +88,10 @@ class Site:
             for label in labels:
                 day = label[:10]
                 step = 'select-order-date'
-                await select.select_option(label=label)
+                if await select.evaluate('(el) => el.selectedOptions[0]?.textContent') != label:
+                    await select.select_option(label=label)
                 step = 'load-selected-orders'
-                snapshot = await p.wait_for_function(r"""day => {
-                    const text = document.body.innerText;
-                    const orders = text.split(/(?=MT\d+\b)/).filter(block => /^MT\d+\b/.test(block));
-                    const selected = document.querySelector('select')?.selectedOptions[0]?.textContent;
-                    return selected?.startsWith(day) && orders.length > 0 && orders.every(block =>
-                        block.match(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/)?.[1] === day
-                    ) && text;
-                }""", arg=day)
+                snapshot = await p.wait_for_function(ORDER_SNAPSHOT, arg=day)
                 try:
                     orders.extend(parse_orders(await snapshot.json_value(), day))
                 finally:
