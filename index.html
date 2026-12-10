@@ -18,6 +18,7 @@
     thead { background: #f3f7f5; color: #385248; }
     tbody tr { border-top: 1px solid #e3ebe6; }
     tbody td:last-child { font-weight: 750; color: #15513e; font-size: 1.15rem; }
+    @media (max-width: 420px) { th, td { padding-inline: .7rem; } }
     footer { margin-top: 1rem; color: #43594f; font-size: .9rem; }
   </style>
 </head>
@@ -30,13 +31,13 @@
     <section class="card" aria-label="已訂班次">
       <table>
         <caption>未搭乘車票，共 5 張</caption>
-        <thead><tr><th scope="col">乘車日期</th><th scope="col">班次時間</th></tr></thead>
+        <thead><tr><th scope="col">乘車日期</th><th scope="col">出發地點</th><th scope="col">班次時間</th></tr></thead>
         <tbody>
-          <tr><td><time datetime="2026-12-21">2026-12-21</time></td><td><time datetime="06:49">06:49</time></td></tr>
-          <tr><td><time datetime="2026-12-22">2026-12-22</time></td><td><time datetime="06:49">06:49</time></td></tr>
-          <tr><td><time datetime="2026-12-23">2026-12-23</time></td><td><time datetime="06:44">06:44</time></td></tr>
-          <tr><td><time datetime="2026-12-24">2026-12-24</time></td><td><time datetime="06:49">06:49</time></td></tr>
-          <tr><td><time datetime="2026-12-28">2026-12-28</time></td><td><time datetime="06:50">06:50</time></td></tr>
+          <tr><td><time datetime="2026-12-21">2026-12-21</time></td><td>壯圍站</td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-22">2026-12-22</time></td><td>壯圍站</td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-23">2026-12-23</time></td><td>壯圍站</td><td><time datetime="06:44">06:44</time></td></tr>
+          <tr><td><time datetime="2026-12-24">2026-12-24</time></td><td>壯圍站</td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-28">2026-12-28</time></td><td>羅東站</td><td><time datetime="06:50">06:50</time></td></tr>
         </tbody>
       </table>
     </section>
