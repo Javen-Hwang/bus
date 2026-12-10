@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>TPASS 已訂班次</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef3f1; color: #172d27; font: 1rem/1.55 system-ui, "Microsoft JhengHei", sans-serif; }
+    main { width: min(100% - 2rem, 45rem); margin: clamp(2.5rem, 9vw, 6rem) auto; }
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: -.04em; }
+    .stamp { margin: .35rem 0 2rem; color: #43594f; }
+    .card { border: 1px solid #d4e0d8; background: #fff; border-radius: 1rem; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    caption { text-align: left; color: #fff; background: #164b3c; padding: 1rem 1.25rem; font-weight: 700; }
+    th, td { text-align: left; padding: .85rem 1.25rem; }
+    thead { background: #f3f7f5; color: #385248; }
+    tbody tr { border-top: 1px solid #e3ebe6; }
+    tbody td:last-child { font-weight: 750; color: #15513e; font-size: 1.15rem; }
+    footer { margin-top: 1rem; color: #43594f; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>TPASS 已訂班次</h1>
+      <p class="stamp">最後成功查詢：2026-12-10 08:41:30（台灣時間）</p>
+    </header>
+    <section class="card" aria-label="已訂班次">
+      <table>
+        <caption>未搭乘車票，共 5 張</caption>
+        <thead><tr><th scope="col">乘車日期</th><th scope="col">班次時間</th></tr></thead>
+        <tbody>
+          <tr><td><time datetime="2026-12-21">2026-12-21</time></td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-22">2026-12-22</time></td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-23">2026-12-23</time></td><td><time datetime="06:44">06:44</time></td></tr>
+          <tr><td><time datetime="2026-12-24">2026-12-24</time></td><td><time datetime="06:49">06:49</time></td></tr>
+          <tr><td><time datetime="2026-12-28">2026-12-28</time></td><td><time datetime="06:50">06:50</time></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <footer>本頁顯示上次成功查詢的快照，班次時間以台灣時間為準。</footer>
+  </main>
+</body>
+</html>
