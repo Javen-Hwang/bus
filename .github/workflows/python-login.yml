@@ -6,8 +6,10 @@ on:
         description: Refresh the public ticket page in read-only mode
         type: boolean
         default: false
-  schedule:
-    - cron: '0 * * * *'
+      replenish:
+        description: Run Python ticket replenishment and publish the ticket page
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -21,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+    if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
     timeout-minutes: 20
     defaults:
@@ -38,17 +40,17 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install -r python_api/requirements.txt
           if errorlevel 1 exit /b 1
           .\.venv\Scripts\python.exe -m playwright install chromium
-      - name: Login, verify and replenish on schedule
+      - name: Login, verify and optionally replenish
         env:
           KAMALAN_ACCOUNT: ${{ secrets.KAMALAN_ACCOUNT }}
           KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
           TPASS_HOURLY_CONFIG_JSON: ${{ secrets.TPASS_HOURLY_CONFIG_JSON }}
           TPASS_HEADLESS: 'true'
-          TPASS_COMMIT: ${{ github.event_name == 'schedule' }}
+          TPASS_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.replenish }}
           TPASS_REPORT_REPOSITORY: ${{ vars.TPASS_REPORT_REPOSITORY }}
           TPASS_REPORT_TOKEN: ${{ secrets.TPASS_REPORT_TOKEN }}
           TPASS_PUBLIC_PAGE_DIR: ${{ runner.temp }}/tpass-public-${{ github.run_id }}-${{ github.run_attempt }}
-          TPASS_PUBLISH_PUBLIC_PAGE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page) }}
+          TPASS_PUBLISH_PUBLIC_PAGE: ${{ github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish) }}
         run: |
           if "%TPASS_COMMIT%"=="true" (
             .\.venv\Scripts\python.exe -m python_api.cloud_check --commit
@@ -56,7 +58,7 @@ jobs:
             .\.venv\Scripts\python.exe -m python_api.cloud_check
           )
       - name: Upload public ticket HTML
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page)
+        if: github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)
         uses: actions/upload-artifact@v4
         with:
           name: public-ticket-html
@@ -64,7 +66,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   publish-ticket-page:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page)
+    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)
     needs: verify
     runs-on: ubuntu-latest
     permissions:
