@@ -26,11 +26,20 @@ async def main(commit=False):
         await controller.auto_login()
         stage = 'read-only-availability'
         result = await controller.run(commit=False)
+        booking_error = None
         if commit:
             stage = 'booking-and-reconciliation'
-            result = await controller.run(commit=True)
-        counts = result['result']
-        print(json.dumps(dict({k: counts[k] for k in ('existing', 'sold_out', 'available')}, booked=len(counts['booked']), mode='booking' if commit else 'read-only')))
+            try:
+                result = await controller.run(commit=True)
+            except Exception as exc:
+                booking_error = exc
+                if os.getenv('TPASS_PUBLISH_PUBLIC_PAGE') != 'true':
+                    raise
+                # Reconcile by reading only. The booking may already have reached the server.
+                controller.verified_orders = await controller.site().orders()
+        if booking_error is None:
+            counts = result['result']
+            print(json.dumps(dict({k: counts[k] for k in ('existing', 'sold_out', 'available')}, booked=len(counts['booked']), mode='booking' if commit else 'read-only')))
         if os.getenv('TPASS_PUBLISH_PUBLIC_PAGE') == 'true':
             stage = 'public-ticket-page'
             if controller.verified_orders is None:
@@ -55,6 +64,9 @@ async def main(commit=False):
                       f'{exc.response.status_code} on {exc.request.method}).')
             except Exception as exc:
                 print(f'::warning::Private ticket report was not refreshed ({type(exc).__name__}).')
+        if booking_error is not None:
+            stage = 'booking-and-reconciliation'
+            raise booking_error
     except Exception as exc:
         # Do not expose credentials, page contents, order numbers or traces in CI.
         diagnostic = {'failed_stage': stage, 'error_type': type(exc).__name__,
