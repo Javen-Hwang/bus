@@ -3,7 +3,9 @@ import argparse
 import asyncio
 import json
 import os
+from traceback import extract_tb
 from datetime import datetime
+from pathlib import Path
 
 import httpx
 
@@ -57,6 +59,12 @@ async def main(commit=False):
         # Do not expose credentials, page contents, order numbers or traces in CI.
         diagnostic = {'failed_stage': stage, 'error_type': type(exc).__name__,
                       'login': controller.login_diagnostic}
+        # Record project code locations without logging exception text or locals.
+        diagnostic['code_locations'] = [
+            f'{Path(frame.filename).name}:{frame.lineno}:{frame.name}'
+            for frame in extract_tb(exc.__traceback__)
+            if 'python_api' in Path(frame.filename).parts
+        ]
         if isinstance(exc, OrderReadTimeout):
             diagnostic['order_step'] = exc.step
             if exc.details is not None:
