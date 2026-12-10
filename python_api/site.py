@@ -39,7 +39,6 @@ class Site:
         except OrderReadTimeout as exc:
             if not exc.details or not (
                 exc.step == 'load-selected-orders'
-                and exc.details['selection_matches']
                 and exc.details['matching_dates'] == 0
                 and exc.details['other_dates'] > 0
             ):
@@ -61,6 +60,15 @@ class Site:
             step = 'load-order-date-options'
             select = p.get_by_role('combobox')
             await select.locator('option').first.wait_for(state='attached')
+            step = 'load-initial-orders'
+            await p.wait_for_function(r"""() => {
+                const label = document.querySelector('select')?.selectedOptions[0]?.textContent;
+                const day = label?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+                const text = document.body.innerText;
+                return day && /\bMT\d+\b/.test(text) &&
+                    [...text.matchAll(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/g)]
+                        .some(match => match[1] === day);
+            }""")
             labels = await select.locator('option').all_text_contents()
             if not labels or not all(LABEL.fullmatch(s) for s in labels):
                 raise ValueError('無法完整讀取未搭乘日期')
@@ -73,7 +81,8 @@ class Site:
                 snapshot = await p.wait_for_function(r"""day => {
                     const text = document.body.innerText;
                     const orders = text.split(/(?=MT\d+\b)/).filter(block => /^MT\d+\b/.test(block));
-                    return orders.length > 0 && orders.every(block =>
+                    const selected = document.querySelector('select')?.selectedOptions[0]?.textContent;
+                    return selected?.startsWith(day) && orders.length > 0 && orders.every(block =>
                         block.match(/乘車日期\s*[：:]\s*(\d{4}-\d{2}-\d{2})/)?.[1] === day
                     ) && text;
                 }""", arg=day)
