@@ -1,6 +1,11 @@
 name: Python TPASS hourly replenishment
 on:
   workflow_dispatch:
+    inputs:
+      refresh_public_page:
+        description: Refresh the public ticket page in read-only mode
+        type: boolean
+        default: false
   schedule:
     - cron: '0 * * * *'
   push:
@@ -43,6 +48,7 @@ jobs:
           TPASS_REPORT_REPOSITORY: ${{ vars.TPASS_REPORT_REPOSITORY }}
           TPASS_REPORT_TOKEN: ${{ secrets.TPASS_REPORT_TOKEN }}
           TPASS_PUBLIC_PAGE_DIR: ${{ runner.temp }}/tpass-public-${{ github.run_id }}-${{ github.run_attempt }}
+          TPASS_PUBLISH_PUBLIC_PAGE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page) }}
         run: |
           if "%TPASS_COMMIT%"=="true" (
             .\.venv\Scripts\python.exe -m python_api.cloud_check --commit
@@ -50,7 +56,7 @@ jobs:
             .\.venv\Scripts\python.exe -m python_api.cloud_check
           )
       - name: Upload public ticket HTML
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page)
         uses: actions/upload-artifact@v4
         with:
           name: public-ticket-html
@@ -58,7 +64,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   publish-ticket-page:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_public_page)
     needs: verify
     runs-on: ubuntu-latest
     permissions:
