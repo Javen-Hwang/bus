@@ -33,6 +33,24 @@ class Site:
             await p.wait_for_load_state('networkidle')
 
     async def orders(self):
+        self.verified_orders = None
+        try:
+            return await self._read_orders()
+        except OrderReadTimeout as exc:
+            if not exc.details or not (
+                exc.step == 'load-selected-orders'
+                and exc.details['selection_matches']
+                and exc.details['matching_dates'] == 0
+                and exc.details['other_dates'] > 0
+            ):
+                raise
+            # The selector changed but the SPA kept showing the previous date.
+            # Start a fresh document and reread the full list without submitting.
+            await self.page.goto(ROOT, wait_until='domcontentloaded')
+            await self.page.reload(wait_until='domcontentloaded')
+            return await self._read_orders()
+
+    async def _read_orders(self):
         p = self.page
         step = 'open-order-page'
         day = None
