@@ -26,6 +26,8 @@ jobs:
     if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
     timeout-minutes: 20
+    outputs:
+      public_html_uploaded: ${{ steps.public-html.outcome == 'success' }}
     defaults:
       run:
         shell: cmd
@@ -58,7 +60,8 @@ jobs:
             .\.venv\Scripts\python.exe -m python_api.cloud_check
           )
       - name: Upload public ticket HTML
-        if: github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)
+        id: public-html
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)"
         uses: actions/upload-artifact@v4
         with:
           name: public-ticket-html
@@ -66,7 +69,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   publish-ticket-page:
-    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)
+    if: "!cancelled() && needs.verify.outputs.public_html_uploaded == 'true'"
     needs: verify
     runs-on: ubuntu-latest
     permissions:
