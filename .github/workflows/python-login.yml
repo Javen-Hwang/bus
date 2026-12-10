@@ -42,9 +42,39 @@ jobs:
           TPASS_COMMIT: ${{ github.event_name == 'schedule' }}
           TPASS_REPORT_REPOSITORY: ${{ vars.TPASS_REPORT_REPOSITORY }}
           TPASS_REPORT_TOKEN: ${{ secrets.TPASS_REPORT_TOKEN }}
+          TPASS_PUBLIC_PAGE_DIR: ${{ runner.temp }}/tpass-public-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           if "%TPASS_COMMIT%"=="true" (
             .\.venv\Scripts\python.exe -m python_api.cloud_check --commit
           ) else (
             .\.venv\Scripts\python.exe -m python_api.cloud_check
           )
+      - name: Upload public ticket HTML
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-ticket-html
+          path: ${{ runner.temp }}/tpass-public-${{ github.run_id }}-${{ github.run_attempt }}/index.html
+          if-no-files-found: error
+          retention-days: 1
+  publish-ticket-page:
+    if: github.event_name == 'schedule'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-ticket-html
+          path: public-ticket-page
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public-ticket-page
+      - name: Publish public ticket HTML
+        id: deployment
+        uses: actions/deploy-pages@v4

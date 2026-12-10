@@ -9,6 +9,7 @@ import httpx
 
 from .app import Controller, PRIVATE
 from .core import TAIPEI, validate_config
+from .public_ticket_page import write_public_ticket_page
 from .site import OrderReadTimeout
 from .ticket_report import publish_ticket_report, render_ticket_report
 
@@ -28,6 +29,12 @@ async def main(commit=False):
             result = await controller.run(commit=True)
         counts = result['result']
         print(json.dumps(dict({k: counts[k] for k in ('existing', 'sold_out', 'available')}, booked=len(counts['booked']), mode='booking' if commit else 'read-only')))
+        public_directory = os.getenv('TPASS_PUBLIC_PAGE_DIR')
+        if commit and public_directory:
+            stage = 'public-ticket-page'
+            if controller.verified_orders is None:
+                raise ValueError('No verified orders are available for the public ticket page')
+            write_public_ticket_page(public_directory, controller.verified_orders, datetime.now(TAIPEI))
         report_repository = os.getenv('TPASS_REPORT_REPOSITORY')
         report_token = os.getenv('TPASS_REPORT_TOKEN')
         if report_repository and report_token:
