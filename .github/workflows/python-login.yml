@@ -1,5 +1,7 @@
 name: Python TPASS hourly replenishment
 on:
+  schedule:
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       refresh_public_page:
@@ -23,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
     runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
     timeout-minutes: 20
     outputs:
@@ -48,11 +50,11 @@ jobs:
           KAMALAN_PASSWORD: ${{ secrets.KAMALAN_PASSWORD }}
           TPASS_HOURLY_CONFIG_JSON: ${{ secrets.TPASS_HOURLY_CONFIG_JSON }}
           TPASS_HEADLESS: 'true'
-          TPASS_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.replenish }}
+          TPASS_COMMIT: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.replenish) }}
           TPASS_REPORT_REPOSITORY: ${{ vars.TPASS_REPORT_REPOSITORY }}
           TPASS_REPORT_TOKEN: ${{ secrets.TPASS_REPORT_TOKEN }}
           TPASS_PUBLIC_PAGE_DIR: ${{ runner.temp }}/tpass-public-${{ github.run_id }}-${{ github.run_attempt }}
-          TPASS_PUBLISH_PUBLIC_PAGE: ${{ github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish) }}
+          TPASS_PUBLISH_PUBLIC_PAGE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)) }}
         run: |
           if "%TPASS_COMMIT%"=="true" (
             .\.venv\Scripts\python.exe -m python_api.cloud_check --commit
@@ -61,7 +63,7 @@ jobs:
           )
       - name: Upload public ticket HTML
         id: public-html
-        if: "!cancelled() && github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)"
+        if: "!cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.refresh_public_page || inputs.replenish)))"
         uses: actions/upload-artifact@v4
         with:
           name: public-ticket-html
