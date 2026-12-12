@@ -85,7 +85,9 @@ jobs:
         with:
           name: public-ticket-html
           path: public-ticket-page
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages
         with:
           path: public-ticket-page
       - name: Publish public ticket HTML
