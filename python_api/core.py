@@ -1,3 +1,4 @@
+import asyncio
 import calendar
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -101,8 +102,16 @@ async def replenish(site, days, trip, commit=False, now=None):
             # A click timeout can occur after the server accepted the booking.
             # Read orders once; never retry the submission.
             submission_error = exc
-        orders = await site.orders()
-        confirmed = [o for o in orders if covered([o], target) and o['time'] == service['time'] and o['id'] not in before_ids]
+        confirmed = []
+        # The booking endpoint can accept the request before the order list updates.
+        # Poll read-only a few times; never resubmit the booking.
+        for attempt in range(3):
+            orders = await site.orders()
+            confirmed = [o for o in orders if covered([o], target) and o['time'] == service['time'] and o['id'] not in before_ids]
+            if confirmed:
+                break
+            if attempt < 2:
+                await asyncio.sleep(2)
         if submission_error and not confirmed:
             raise submission_error
         if len(confirmed) != 1:
