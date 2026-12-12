@@ -11,6 +11,8 @@ def validate_config(data):
     trip = data['trips'][0]
     if not all(isinstance(trip.get(k), str) and trip[k].strip() for k in ('origin', 'destination')) or trip['origin'] == trip['destination']:
         raise ValueError('起訖站設定錯誤')
+    if 'friday_origin' in trip and (not isinstance(trip['friday_origin'], str) or not trip['friday_origin'].strip() or trip['friday_origin'] == trip['destination']):
+        raise ValueError('週五起站設定錯誤')
     if not all(TIME.fullmatch(trip.get(k, '')) for k in ('earliest', 'latest')) or trip['earliest'] > trip['latest']:
         raise ValueError('乘車時間設定錯誤')
     return dict(trip)
@@ -71,6 +73,8 @@ async def replenish(site, days, trip, commit=False, now=None):
     orders = await site.orders()
     for day in days:
         target = dict(trip, date=day)
+        if date.fromisoformat(day).weekday() == 4 and trip.get('friday_origin'):
+            target['origin'] = trip['friday_origin']
         if covered(orders, target):
             result['existing'] += 1
             continue
