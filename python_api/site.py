@@ -187,5 +187,12 @@ class Site:
         if not future(target['date'], service['time']):
             raise ValueError('確認內容不符或已發車')
         await button(p, '確認').click()
+        # The site accepts the booking asynchronously; let its response and SPA
+        # state settle before the read-only reconciliation begins.
+        try:
+            await p.wait_for_load_state('networkidle', timeout=10000)
+        except PlaywrightTimeoutError:
+            pass
+        await p.wait_for_timeout(1500)
         # Order reconciliation is authoritative, including direct redirects.
         return number
