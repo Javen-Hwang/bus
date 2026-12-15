@@ -107,7 +107,13 @@ async def replenish(site, days, trip, commit=False, now=None):
         # Poll read-only a few times; never resubmit the booking.
         for attempt in range(3):
             orders = await site.orders()
-            confirmed = [o for o in orders if covered([o], target) and o['time'] == service['time'] and o['id'] not in before_ids]
+            matching = [o for o in orders if covered([o], target) and o['time'] == service['time']]
+            confirmed = [o for o in matching if o['id'] not in before_ids]
+            # Some site responses refresh the order identifier while keeping
+            # the same ticket data. If exactly one matching ticket exists after
+            # submission, it is authoritative even when its ID changed.
+            if not confirmed and len(matching) == 1:
+                confirmed = matching
             if confirmed:
                 break
             if attempt < 2:
