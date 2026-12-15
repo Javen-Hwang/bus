@@ -14,7 +14,7 @@ permissions:
 jobs:
   tests:
     name: Python unit and API tests
-    runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
   connectivity:
     name: Public Kamalan connectivity (no credentials)
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
