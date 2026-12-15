@@ -89,8 +89,13 @@ class Site:
             for label in labels:
                 day = label[:10]
                 step = 'select-order-date'
-                if await select.evaluate('(el) => el.selectedOptions[0]?.textContent') != label:
-                    await select.select_option(label=label)
+                # Always re-select: the SPA can keep stale cards even when the
+                # native select already reports the requested label.
+                await select.select_option(label=label)
+                await p.wait_for_function(
+                    "day => document.querySelector('select')?.selectedOptions[0]?.textContent?.startsWith(day)",
+                    arg=day,
+                )
                 step = 'load-selected-orders'
                 snapshot = await p.wait_for_function(ORDER_SNAPSHOT, arg=day)
                 try:
