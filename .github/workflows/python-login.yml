@@ -24,7 +24,7 @@ concurrency:
 jobs:
   verify:
     if: github.repository == 'Javen-Hwang/bus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-    runs-on: [self-hosted, Windows, X64, kamalan-tpass-verify]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     outputs:
       public_html_uploaded: ${{ steps.public-html.outcome == 'success' }}
