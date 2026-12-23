@@ -19,7 +19,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tpass-booking
+  group: tpass-booking-v2
   cancel-in-progress: false
 jobs:
   verify:
